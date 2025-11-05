@@ -1,0 +1,1213 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>OC XP 创造倾向分析器</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600&family=Noto+Serif+SC:wght@400;700&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/file-saver@2.0.5/dist/FileSaver.min.js"></script>
+    <style>
+        /* --- 全局与设计变量 --- */
+        :root {
+            --bg-color: #1A1A1A;
+            --primary-purple: #7A4AC0;
+            --light-purple: #DAD0FF;
+            --text-color: #EAEAEA;
+            --serif-font: 'Noto Serif SC', serif;
+            --sans-font: 'Poppins', '思源黑体', sans-serif;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            font-family: var(--sans-font);
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            justify-content: center;
+            min-height: 100vh;
+            background-image: url('assets/background.png');
+            background-size: cover;
+            background-attachment: fixed;
+            overflow-x: hidden;
+        }
+
+        /* --- 流光效果 --- */
+        body::before {
+            content: '';
+            position: fixed;
+            top: -50%;
+            left: -50%;
+            width: 200%;
+            height: 200%;
+            background: radial-gradient(circle, rgba(122, 74, 192, 0.1), transparent 40%);
+            animation: rotate-glow 20s linear infinite;
+            z-index: -1;
+        }
+
+        @keyframes rotate-glow {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
+        }
+
+        /* --- 主容器 --- */
+        .main-container {
+            background-color: rgba(26, 26, 26, 0.85);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(218, 208, 255, 0.2);
+            border-radius: 20px;
+            padding: 30px 40px;
+            width: 100%;
+            max-width: 800px;
+            box-shadow: 0 8px 32px 0 rgba(122, 74, 192, 0.37);
+            margin: 20px 0;
+        }
+
+        header {
+            text-align: center;
+            margin-bottom: 30px;
+            border-bottom: 1px solid rgba(218, 208, 255, 0.2);
+            padding-bottom: 20px;
+        }
+
+        h1 {
+            color: var(--light-purple);
+            font-weight: 600;
+            margin: 0;
+        }
+
+        h2 {
+            color: var(--primary-purple);
+            margin-top: 0;
+        }
+
+        .dimension-title {
+            color: var(--light-purple);
+            border-bottom: 1px dashed rgba(218, 208, 255, 0.3);
+            padding-bottom: 8px;
+            margin-top: 30px;
+            margin-bottom: 15px;
+        }
+
+        /* --- 开始页面 --- */
+        .start-container {
+            text-align: center;
+            padding: 40px 20px;
+        }
+
+        .disclaimer {
+            font-size: 0.85rem;
+            color: #b0b0b0;
+            margin: 20px 0 30px;
+            padding: 15px;
+            background-color: rgba(0, 0, 0, 0.2);
+            border-radius: 10px;
+            line-height: 1.6;
+        }
+
+        .start-prompt {
+            margin: 30px 0;
+            line-height: 1.7;
+            color: var(--light-purple);
+        }
+
+        #start-btn {
+            background: linear-gradient(45deg, var(--primary-purple), #9e6dff);
+            color: white;
+            border: none;
+            padding: 15px 40px;
+            border-radius: 50px;
+            font-size: 1.1rem;
+            font-family: var(--sans-font);
+            cursor: pointer;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 15px rgba(122, 74, 192, 0.4);
+            margin: 20px 0;
+        }
+
+        #start-btn:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 8px 20px rgba(122, 74, 192, 0.6);
+        }
+
+        /* --- 题目与分页 --- */
+        .quiz-container {
+            display: none;
+        }
+
+        .quiz-page {
+            display: none;
+            animation: fadeIn 0.5s ease;
+        }
+
+        .quiz-page.active {
+            display: block;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .question {
+            margin-bottom: 25px;
+            padding: 15px;
+            border-radius: 10px;
+            background-color: rgba(0, 0, 0, 0.15);
+            transition: background-color 0.2s ease;
+        }
+
+        .question:hover {
+            background-color: rgba(0, 0, 0, 0.25);
+        }
+
+        .question p {
+            font-size: 1rem;
+            margin-bottom: 8px;
+            color: var(--light-purple);
+            line-height: 1.5;
+        }
+
+        .slider-instruction {
+            font-size: 0.8rem;
+            color: #b0b0b0;
+            margin-bottom: 15px;
+            font-style: italic;
+        }
+
+        .slider-container {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            width: 100%;
+        }
+
+        .slider-container span {
+            font-size: 0.9rem;
+            color: var(--light-purple);
+            width: 40px;
+            text-align: center;
+        }
+
+        .slider-container .slider-value {
+            width: 80px;
+            color: #fff;
+            font-weight: 400;
+        }
+
+        input[type="range"] {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 100%;
+            height: 8px;
+            background: rgba(218, 208, 255, 0.2);
+            border-radius: 5px;
+            outline: none;
+            opacity: 0.7;
+            transition: opacity .2s, box-shadow .2s;
+        }
+
+        input[type="range"]:hover {
+            opacity: 1;
+            box-shadow: 0 0 10px rgba(218, 208, 255, 0.3);
+        }
+
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 20px;
+            height: 20px;
+            background: var(--light-purple);
+            cursor: pointer;
+            border-radius: 50%;
+            box-shadow: 0 0 8px rgba(218, 208, 255, 0.7);
+            transition: transform 0.2s ease;
+        }
+
+        input[type="range"]::-webkit-slider-thumb:hover {
+            transform: scale(1.1);
+        }
+
+        input[type="range"]::-moz-range-thumb {
+            width: 20px;
+            height: 20px;
+            background: var(--light-purple);
+            cursor: pointer;
+            border-radius: 50%;
+            border: none;
+            box-shadow: 0 0 8px rgba(218, 208, 255, 0.7);
+            transition: transform 0.2s ease;
+        }
+
+        input[type="range"]::-moz-range-thumb:hover {
+            transform: scale(1.1);
+        }
+
+        /* --- 导航与按钮 --- */
+        .navigation {
+            margin-top: 30px;
+            text-align: center;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 15px;
+        }
+
+        .progress-container {
+            width: 100%;
+        }
+
+        #progress-bar {
+            width: 100%;
+            height: 4px;
+            background-color: rgba(218, 208, 255, 0.2);
+            border-radius: 2px;
+            margin-bottom: 10px;
+            overflow: hidden;
+        }
+
+        .page-info {
+            color: var(--light-purple);
+            font-size: 0.9rem;
+            margin-bottom: 10px;
+        }
+
+        button {
+            background: linear-gradient(45deg, var(--primary-purple), #9e6dff);
+            color: white;
+            border: none;
+            padding: 12px 30px;
+            border-radius: 50px;
+            font-size: 1rem;
+            font-family: var(--sans-font);
+            cursor: pointer;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 15px rgba(122, 74, 192, 0.4);
+        }
+
+        button:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+            transform: none;
+            box-shadow: none;
+        }
+
+        button:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(122, 74, 192, 0.6);
+        }
+
+        /* --- 结果页 --- */
+        .hidden {
+            display: none !important;
+        }
+
+        .result-content {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 30px;
+            margin-top: 20px;
+            align-items: flex-start;
+        }
+
+        .chart-wrapper {
+            flex: 1;
+            min-width: 250px;
+            height: 350px;
+        }
+
+        .report-wrapper {
+            flex: 1.5;
+            min-width: 300px;
+        }
+
+        #analysis-report {
+            background-color: rgba(0,0,0,0.2);
+            padding: 20px;
+            border-radius: 10px;
+            line-height: 1.8;
+            white-space: pre-line;
+            font-family: var(--serif-font);
+            font-size: 1.05rem;
+        }
+
+        .dimension-analysis {
+            margin-bottom: 25px;
+        }
+
+        .analysis-summary {
+            font-style: italic;
+            color: #d0d0d0;
+            margin-bottom: 10px;
+            padding-left: 5px;
+            border-left: 2px solid var(--primary-purple);
+        }
+
+        .literary-conclusion {
+            margin-top: 10px;
+            line-height: 1.9;
+        }
+
+        .export-buttons {
+            display: flex;
+            justify-content: center;
+            gap: 15px;
+            margin: 30px 0;
+            flex-wrap: wrap;
+        }
+
+        #restart-btn {
+            display: block;
+            margin: 20px auto 0;
+            background: transparent;
+            border: 1px solid var(--primary-purple);
+        }
+
+        #restart-btn:hover {
+             background: var(--primary-purple);
+        }
+
+        /* --- 响应式设计 --- */
+        @media (max-width: 768px) {
+            .main-container {
+                padding: 20px;
+                margin: 10px;
+            }
+
+            .result-content {
+                flex-direction: column;
+            }
+
+            .slider-container span:nth-child(1),
+            .slider-container span:nth-child(3) {
+                width: 30px;
+                font-size: 0.8rem;
+            }
+
+            .question p {
+                font-size: 0.95rem;
+            }
+
+            .navigation {
+                flex-direction: column;
+            }
+            
+            button {
+                width: 100%;
+            }
+        }
+
+        @media (max-width: 480px) {
+            .export-buttons {
+                flex-direction: column;
+            }
+
+            .export-buttons button {
+                width: 100%;
+            }
+
+            .chart-wrapper {
+                height: 300px;
+            }
+
+            .disclaimer {
+                font-size: 0.8rem;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="main-container">
+        <!-- 开始页面 -->
+        <div class="start-container" id="start-container">
+            <header>
+                <h1> OC XP 创造倾向分析器</h1>
+                <p>探索你在原创角色创作中的内在倾向与偏好</p>
+            </header>
+            
+            <div class="disclaimer">
+                以下测试仅帮助OC创作者测试自己设定OC时的XP偏好，以及调整自己创作OC时的设定，并不能作为心理健康治疗相关的文件！
+            </div>
+            
+            <button id="start-btn">开始测试</button>
+            
+            <p class="start-prompt">
+                如果已经准备好，就开始您的XP检测之旅吧！<br>
+                测试共100题，分为5页，完成后将生成您的OC创作倾向分析报告。
+            </p>
+        </div>
+
+        <!-- 测试容器 -->
+        <div class="quiz-container" id="quiz-container">
+            <header>
+                <h1>OC XP 创造倾向分析器</h1>
+                <p>探索你在原创角色创作中的内在倾向，共100题分5页</p>
+            </header>
+            <div id="quiz-content"></div>
+            <div class="navigation">
+                <div class="progress-container">
+                    <div class="page-info">第 <span id="current-page">1</span>/<span id="total-pages">5</span> 页</div>
+                    <div id="progress-bar"></div>
+                </div>
+                <button id="prev-btn" disabled>上一页</button>
+                <button id="next-btn">下一页</button>
+            </div>
+        </div>
+
+        <!-- 结果页 -->
+        <div id="result-container" class="hidden">
+            <header>
+                <h1>你的创造倾向分析</h1>
+            </header>
+            <div class="result-content">
+                <div class="chart-wrapper">
+                    <canvas id="result-chart"></canvas>
+                </div>
+                <div class="report-wrapper">
+                    <div id="analysis-report"></div>
+                </div>
+            </div>
+            <div class="export-buttons">
+                <button id="export-txt">导出 TXT 报告</button>
+                <button id="export-json">导出 JSON 数据</button>
+                <button id="export-png">导出 图表 PNG</button>
+            </div>
+            <button id="restart-btn">重新测试</button>
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            // --- DOM 元素获取 ---
+            const startContainer = document.getElementById('start-container');
+            const quizContainer = document.getElementById('quiz-container');
+            const resultContainer = document.getElementById('result-container');
+            const quizContent = document.getElementById('quiz-content');
+            const nextBtn = document.getElementById('next-btn');
+            const prevBtn = document.getElementById('prev-btn');
+            const progressBar = document.getElementById('progress-bar');
+            const currentPageEl = document.getElementById('current-page');
+            const totalPagesEl = document.getElementById('total-pages');
+            const startBtn = document.getElementById('start-btn');
+
+            // 结果页元素
+            const resultChartCanvas = document.getElementById('result-chart');
+            const analysisReport = document.getElementById('analysis-report');
+            const exportTxtBtn = document.getElementById('export-txt');
+            const exportJsonBtn = document.getElementById('export-json');
+            const exportPngBtn = document.getElementById('export-png');
+            const restartBtn = document.getElementById('restart-btn');
+
+            // --- 全局状态变量 ---
+            const QUESTIONS_PER_PAGE = 20; // 每页题目数
+            let questions = [];
+            let currentAnswers = [];
+            let currentPage = 0; // 从0开始计数
+            let totalPages = 0;
+            let myChart = null;
+            let finalScores = {};
+
+            // --- 初始化题目数据 ---
+            function initQuestions() {
+                // 按维度分组的题目列表，每个问题包含左右关键词
+                const questionGroups = {
+                    "外貌特征": [
+                        {text: "OC更倾向于柔和精致，还是冷冽立体？", leftKey: "柔和精致", rightKey: "冷冽立体"},
+                        {text: "OC更倾向于传统发型（黑长直、短发），还是夸张发型（渐变、挑染、双马尾）？", leftKey: "传统发型", rightKey: "夸张发型"},
+                        {text: "OC更倾向于自然发色，还是非现实发色（银、红、蓝）？", leftKey: "自然发色", rightKey: "非现实发色"},
+                        {text: "OC更倾向于人类眼睛，还是异形特征（竖瞳、异色瞳）？", leftKey: "人类眼睛", rightKey: "异形特征"},
+                        {text: "OC更倾向于中性细腻的面容，还是攻击性强的面容？", leftKey: "中性细腻", rightKey: "攻击性强"},
+                        {text: "OC更倾向于健康肤色，还是苍白病态？", leftKey: "健康肤色", rightKey: "苍白病态"},
+                        {text: "OC更倾向于修长骨感体型，还是肌肉力量型？", leftKey: "修长骨感", rightKey: "肌肉力量"},
+                        {text: "OC更倾向于无明显标志点，还是带痣、疤、纹身等记号？", leftKey: "无明显标志", rightKey: "有特殊记号"},
+                        {text: "OC更倾向于身体完整无缺，还是存在残缺或机械义肢？", leftKey: "身体完整", rightKey: "有残缺或义肢"},
+                        {text: "OC更倾向于纯人类外貌，还是带兽化特征（耳、尾、角）？", leftKey: "纯人类", rightKey: "兽化特征"},
+                        {text: "OC更倾向于休闲服饰，还是仪式性服装（军装、礼服）？", leftKey: "休闲服饰", rightKey: "仪式性服装"},
+                        {text: "OC更倾向于现实系风格，还是幻想系风格？", leftKey: "现实系", rightKey: "幻想系"},
+                        {text: "OC更倾向于极简服饰，还是具有层次与视觉冲击？", leftKey: "极简服饰", rightKey: "层次冲击"},
+                        {text: "OC更倾向于朴素衣装，还是性感配件（choker、过膝袜、高跟）？", leftKey: "朴素衣装", rightKey: "性感配件"},
+                        {text: "OC更倾向于“衣装表达个性”，还是“身体即表达”？", leftKey: "衣装表达", rightKey: "身体表达"},
+                        {text: "OC更倾向于理想化人类，还是超越人类的存在？", leftKey: "理想化人类", rightKey: "超越人类"},
+                        {text: "OC更倾向于柔光瞳色，还是锐利眼神？", leftKey: "柔光瞳色", rightKey: "锐利眼神"},
+                        {text: "OC更倾向于明亮梦幻的光影，还是深邃阴影？", leftKey: "明亮梦幻", rightKey: "深邃阴影"},
+                        {text: "OC更倾向于是“梦中之人”，还是“噩梦的魅影”？", leftKey: "梦中之人", rightKey: "噩梦魅影"},
+                        {text: "OC更倾向于无时代风格，还是复古、未来等强风格？", leftKey: "无时代风格", rightKey: "强风格特征"}
+                    ],
+                    "美学基调": [
+                        {text: "OC更倾向于气质干净纯粹，还是诱惑危险？", leftKey: "干净纯粹", rightKey: "诱惑危险"},
+                        {text: "OC更倾向于浪漫破碎，还是秩序完整？", leftKey: "浪漫破碎", rightKey: "秩序完整"},
+                        {text: "OC更倾向于光之具象，还是黑暗延伸？", leftKey: "光之具象", rightKey: "黑暗延伸"},
+                        {text: "OC更倾向于可触之物，还是虚幻意象？", leftKey: "可触之物", rightKey: "虚幻意象"},
+                        {text: "OC更倾向于是象征体，还是具象存在？", leftKey: "象征体", rightKey: "具象存在"},
+                        {text: "OC更倾向于常带笑意，还是冷静无表情？", leftKey: "常带笑意", rightKey: "冷静无表情"},
+                        {text: "OC更倾向于病态美，还是生命力？", leftKey: "病态美", rightKey: "生命力"},
+                        {text: "OC更倾向于理智型，还是情绪驱动型？", leftKey: "理智型", rightKey: "情绪驱动"},
+                        {text: "OC更倾向于治愈他人，还是危险吸引？", leftKey: "治愈他人", rightKey: "危险吸引"},
+                        {text: "OC更倾向于主导自信，还是依附温柔？", leftKey: "主导自信", rightKey: "依附温柔"},
+                        {text: "OC更倾向于外冷内热，还是外柔内刚？", leftKey: "外冷内热", rightKey: "外柔内刚"},
+                        {text: "OC更倾向于心理稳定，还是精神扭曲？", leftKey: "心理稳定", rightKey: "精神扭曲"},
+                        {text: "OC更倾向于依赖他人，还是拒绝他人？", leftKey: "依赖他人", rightKey: "拒绝他人"},
+                        {text: "OC更倾向于掌控他人，还是被驯服？", leftKey: "掌控他人", rightKey: "被驯服"},
+                        {text: "OC更倾向于隐藏情感，还是直接表达？", leftKey: "隐藏情感", rightKey: "直接表达"},
+                        {text: "OC更倾向于是守护者，还是破坏者？", leftKey: "守护者", rightKey: "破坏者"},
+                        {text: "OC更倾向于顺从命运，还是操纵命运？", leftKey: "顺从命运", rightKey: "操纵命运"},
+                        {text: "OC更倾向于纯善之核，还是含毒之美？", leftKey: "纯善之核", rightKey: "含毒之美"},
+                        {text: "OC更倾向于语言冷静理性，还是诗意情绪？", leftKey: "冷静理性", rightKey: "诗意情绪"},
+                        {text: "OC更倾向于行为克制，还是冲动？", leftKey: "行为克制", rightKey: "冲动"}
+                    ],
+                    "人格与关系": [
+                        {text: "OC更倾向于疗愈他人，还是需要被疗愈？", leftKey: "疗愈他人", rightKey: "需要被疗愈"},
+                        {text: "OC更倾向于带有母性/父性，还是孤独神性？", leftKey: "母性/父性", rightKey: "孤独神性"},
+                        {text: "OC更倾向于人性，还是神性？", leftKey: "人性", rightKey: "神性"},
+                        {text: "OC更倾向于堕落，还是救赎？", leftKey: "堕落", rightKey: "救赎"},
+                        {text: "OC更倾向于现实主义，还是浪漫主义？", leftKey: "现实主义", rightKey: "浪漫主义"},
+                        {text: "OC更倾向于天使般责任，还是恶魔般欲望？", leftKey: "天使责任", rightKey: "恶魔欲望"},
+                        {text: "OC更倾向于渴望被理解，还是享受被误解？", leftKey: "渴望理解", rightKey: "享受误解"},
+                        {text: "OC更倾向于微笑温暖，还是微笑危险？", leftKey: "微笑温暖", rightKey: "微笑危险"},
+                        {text: "OC更倾向于沉默安宁，还是沉默压抑？", leftKey: "沉默安宁", rightKey: "沉默压抑"},
+                        {text: "OC更倾向于牺牲自己，还是牺牲他人？", leftKey: "牺牲自己", rightKey: "牺牲他人"},
+                        {text: "OC更倾向于主导者，还是被动者？", leftKey: "主导者", rightKey: "被动者"},
+                        {text: "OC更倾向于平等关系，还是支配/依附关系？", leftKey: "平等关系", rightKey: "支配/依附"},
+                        {text: "OC更倾向于温柔互动，还是带攻击性的互动？", leftKey: "温柔互动", rightKey: "攻击互动"},
+                        {text: "OC更倾向于排斥触碰，还是渴求触碰？", leftKey: "排斥触碰", rightKey: "渴求触碰"},
+                        {text: "OC更倾向于无占有欲，还是强占有欲？", leftKey: "无占有欲", rightKey: "强占有欲"},
+                        {text: "OC更倾向于以凝视沟通，还是以言语沟通？", leftKey: "凝视沟通", rightKey: "言语沟通"},
+                        {text: "OC更倾向于享受理解，还是享受冲突？", leftKey: "享受理解", rightKey: "享受冲突"},
+                        {text: "OC更倾向于共创，还是对立？", leftKey: "共创", rightKey: "对立"},
+                        {text: "OC更倾向于容易被救赎，还是拒绝救赎？", leftKey: "容易救赎", rightKey: "拒绝救赎"},
+                        {text: "OC更倾向于像光源，还是像黑洞？", leftKey: "光源", rightKey: "黑洞"}
+                    ],
+                    "情感与精神": [
+                        {text: "OC更倾向于情感缓慢渗透，还是瞬间燃烧？", leftKey: "缓慢渗透", rightKey: "瞬间燃烧"},
+                        {text: "OC更倾向于爱是信仰，还是疾病？", leftKey: "爱是信仰", rightKey: "爱是疾病"},
+                        {text: "OC更倾向于为爱改变，还是坚持自我？", leftKey: "为爱改变", rightKey: "坚持自我"},
+                        {text: "OC更倾向于长期羁绊，还是短暂相遇？", leftKey: "长期羁绊", rightKey: "短暂相遇"},
+                        {text: "OC更倾向于平等契约，还是不对称绑定？", leftKey: "平等契约", rightKey: "不对称绑定"},
+                        {text: "OC更倾向于主仆/师生关系，还是并肩同伴？", leftKey: "主仆/师生", rightKey: "并肩同伴"},
+                        {text: "OC更倾向于依赖是选择，还是命运？", leftKey: "依赖是选择", rightKey: "依赖是命运"},
+                        {text: "OC更倾向于是被需要，还是渴求他人？", leftKey: "被需要", rightKey: "渴求他人"},
+                        {text: "OC更倾向于守护身体，还是守护精神？", leftKey: "守护身体", rightKey: "守护精神"},
+                        {text: "OC更倾向于说“我属于你”，还是拒绝依附？", leftKey: "愿意依附", rightKey: "拒绝依附"},
+                        {text: "OC更倾向于感情克制，还是极端？", leftKey: "感情克制", rightKey: "感情极端"},
+                        {text: "OC更倾向于享受被凝视，还是逃避目光？", leftKey: "享受被凝视", rightKey: "逃避目光"},
+                        {text: "OC更倾向于羁绊是自由，还是锁链？", leftKey: "羁绊是自由", rightKey: "羁绊是锁链"},
+                        {text: "OC更倾向于背叛命运，还是忠于羁绊？", leftKey: "背叛命运", rightKey: "忠于羁绊"},
+                        {text: "OC更倾向于感情结果是净化，还是毁灭？", leftKey: "净化", rightKey: "毁灭"},
+                        {text: "OC更倾向于以孤独存在，还是共享世界？", leftKey: "孤独存在", rightKey: "共享世界"},
+                        {text: "OC更倾向于情感透明，还是复杂遮掩？", leftKey: "情感透明", rightKey: "复杂遮掩"},
+                        {text: "OC更倾向于被救赎，还是成为救赎？", leftKey: "被救赎", rightKey: "成为救赎"},
+                        {text: "OC更倾向于以爱生存，还是以痛维系？", leftKey: "以爱生存", rightKey: "以痛维系"},
+                        {text: "OC更倾向于羁绊来自温柔，还是支配？", leftKey: "温柔羁绊", rightKey: "支配羁绊"}
+                    ],
+                    "世界与命题": [
+                        {text: "OC更倾向于现实都市，还是幻想国度？", leftKey: "现实都市", rightKey: "幻想国度"},
+                        {text: "OC更倾向于世界干净，还是混乱？", leftKey: "世界干净", rightKey: "世界混乱"},
+                        {text: "OC更倾向于梦境氛围，还是噩梦氛围？", leftKey: "梦境氛围", rightKey: "噩梦氛围"},
+                        {text: "OC更倾向于家在人间，还是未知领域？", leftKey: "家在人间", rightKey: "未知领域"},
+                        {text: "OC更倾向于含超自然要素，还是纯人类世界？", leftKey: "超自然", rightKey: "纯人类"},
+                        {text: "OC更倾向于时间线性，还是循环？", leftKey: "时间线性", rightKey: "时间循环"},
+                        {text: "OC更倾向于空间封闭，还是开放？", leftKey: "空间封闭", rightKey: "空间开放"},
+                        {text: "OC更倾向于自然中创造，还是自然中破坏？", leftKey: "自然创造", rightKey: "自然破坏"},
+                        {text: "OC更倾向于世界主调为冷色，还是暖色？", leftKey: "冷色主调", rightKey: "暖色主调"},
+                        {text: "OC更倾向于光源来自外部，还是自我？", leftKey: "外部光源", rightKey: "自我光源"},
+                        {text: "OC更倾向于经历过毁灭，还是保持完整？", leftKey: "经历毁灭", rightKey: "保持完整"},
+                        {text: "OC更倾向于与梦境有关，还是与现实绑定？", leftKey: "与梦境有关", rightKey: "与现实绑定"},
+                        {text: "OC更倾向于世界是神话，还是科技程序？", leftKey: "神话世界", rightKey: "科技世界"},
+                        {text: "OC更倾向于记得前世，还是遗忘过去？", leftKey: "记得前世", rightKey: "遗忘过去"},
+                        {text: "OC更倾向于存在神明，还是无神世界？", leftKey: "存在神明", rightKey: "无神世界"},
+                        {text: "OC更倾向于秩序，还是混沌？", leftKey: "秩序", rightKey: "混沌"},
+                        {text: "OC更倾向于追求真实，还是拥抱幻觉？", leftKey: "追求真实", rightKey: "拥抱幻觉"},
+                        {text: "OC更倾向于永恒，还是短暂？", leftKey: "永恒", rightKey: "短暂"},
+                        {text: "OC更倾向于害怕失去，还是害怕停留？", leftKey: "害怕失去", rightKey: "害怕停留"},
+                        {text: "OC更倾向于选择救赎，还是堕落？", leftKey: "选择救赎", rightKey: "选择堕落"}
+                    ]
+                };
+
+                return questionGroups;
+            }
+
+            // --- 初始化函数 ---
+            function init() {
+                questions = initQuestions();
+                const allQuestions = [];
+                Object.values(questions).forEach(group => {
+                    group.forEach(q => allQuestions.push(q));
+                });
+                const TOTAL_QUESTIONS = allQuestions.length;
+                totalPages = Math.ceil(TOTAL_QUESTIONS / QUESTIONS_PER_PAGE);
+                currentAnswers = new Array(TOTAL_QUESTIONS).fill(0); // 0表示未作答
+                
+                totalPagesEl.textContent = totalPages;
+                setupEventListeners();
+            }
+
+            // --- 开始测试 ---
+            function startTest() {
+                startContainer.style.display = 'none';
+                quizContainer.style.display = 'block';
+                renderQuiz();
+                updateProgressBar();
+            }
+
+            // --- 渲染题目 ---
+            function renderQuiz() {
+                quizContent.innerHTML = '';
+                
+                // 收集所有问题
+                const allQuestions = [];
+                Object.entries(questions).forEach(([dimension, group]) => {
+                    group.forEach(q => {
+                        allQuestions.push({...q, dimension});
+                    });
+                });
+                
+                // 为每一页创建容器
+                for (let page = 0; page < totalPages; page++) {
+                    const pageDiv = document.createElement('div');
+                    pageDiv.className = `quiz-page ${page === currentPage ? 'active' : ''}`;
+                    pageDiv.id = `page-${page}`;
+                    
+                    // 计算当前页的题目范围
+                    const startIndex = page * QUESTIONS_PER_PAGE;
+                    const endIndex = Math.min(startIndex + QUESTIONS_PER_PAGE, allQuestions.length);
+                    
+                    // 添加页标题
+                    const pageTitle = document.createElement('h2');
+                    pageTitle.textContent = `第 ${page + 1} 页（共 ${endIndex - startIndex} 题）`;
+                    pageDiv.appendChild(pageTitle);
+                    
+                    // 添加当前页的题目
+                    for (let i = startIndex; i < endIndex; i++) {
+                        const questionDiv = document.createElement('div');
+                        questionDiv.className = 'question';
+                        questionDiv.innerHTML = `
+                            <p>${i + 1}. ${allQuestions[i].text}</p>
+                            <div class="slider-instruction">
+                                选得越左越靠近「${allQuestions[i].leftKey}」，越右越靠近「${allQuestions[i].rightKey}」，中间代表中立
+                            </div>
+                            <div class="slider-container">
+                                <span>1</span>
+                                <input type="range" min="1" max="7" value="0" class="slider" data-index="${i}">
+                                <span>7</span>
+                                <span class="slider-value">--</span>
+                            </div>
+                        `;
+                        pageDiv.appendChild(questionDiv);
+                    }
+                    
+                    quizContent.appendChild(pageDiv);
+                }
+                
+                // 更新当前页显示
+                updatePageDisplay();
+            }
+            
+            // --- 页面切换与显示 ---
+            function showPage(pageIndex) {
+                // 隐藏所有页
+                document.querySelectorAll('.quiz-page').forEach(page => {
+                    page.classList.remove('active');
+                });
+                
+                // 显示目标页
+                const targetPage = document.getElementById(`page-${pageIndex}`);
+                if (targetPage) {
+                    targetPage.classList.add('active');
+                    currentPage = pageIndex;
+                    updatePageDisplay();
+                    updateProgressBar();
+                    
+                    // 滚动到页面顶部
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                }
+            }
+            
+            function updatePageDisplay() {
+                currentPageEl.textContent = currentPage + 1;
+                
+                // 更新按钮状态
+                prevBtn.disabled = currentPage === 0;
+                nextBtn.textContent = currentPage === totalPages - 1 ? '完成' : '下一页';
+            }
+            
+            function updateProgressBar() {
+                // 计算整体进度
+                const answeredCount = currentAnswers.filter(answer => answer !== 0).length;
+                const overallProgress = (answeredCount / currentAnswers.length) * 100;
+                
+                // 更新进度条样式
+                progressBar.style.background = `linear-gradient(to right, var(--primary-purple) ${overallProgress}%, rgba(218, 208, 255, 0.2) ${overallProgress}%)`;
+            }
+
+            // --- 事件监听 ---
+            function setupEventListeners() {
+                // 开始测试按钮
+                startBtn.addEventListener('click', startTest);
+                
+                // 下一页按钮
+                nextBtn.addEventListener('click', handleNextPage);
+                
+                // 上一页按钮
+                prevBtn.addEventListener('click', () => {
+                    if (currentPage > 0) {
+                        showPage(currentPage - 1);
+                    }
+                });
+                
+                // 重新测试按钮
+                restartBtn.addEventListener('click', handleRestart);
+
+                // 滑块事件委托
+                quizContent.addEventListener('input', (event) => {
+                    if (event.target.classList.contains('slider')) {
+                        const index = parseInt(event.target.dataset.index);
+                        const value = parseInt(event.target.value);
+                        currentAnswers[index] = value;
+                        
+                        // 更新滑块值显示
+                        const valueSpan = event.target.nextElementSibling.nextElementSibling;
+                        valueSpan.textContent = value;
+                        
+                        // 更新进度
+                        updateProgressBar();
+                    }
+                });
+                
+                // 导出功能
+                exportTxtBtn.addEventListener('click', exportTxt);
+                exportJsonBtn.addEventListener('click', exportJson);
+                exportPngBtn.addEventListener('click', exportPng);
+            }
+            
+            // --- 页面导航逻辑 ---
+            function handleNextPage() {
+                // 检查当前页是否完成
+                if (!isCurrentPageComplete()) {
+                    alert('当前页还有未完成的题目，请全部作答后再继续。');
+                    scrollToUnanswered();
+                    return;
+                }
+
+                // 如果是最后一页，展示结果
+                if (currentPage === totalPages - 1) {
+                    calculateResults();
+                } else {
+                    // 否则进入下一页
+                    showPage(currentPage + 1);
+                }
+            }
+
+            // 检查当前页是否所有题目都已作答
+            function isCurrentPageComplete() {
+                const startIndex = currentPage * QUESTIONS_PER_PAGE;
+                const endIndex = Math.min(startIndex + QUESTIONS_PER_PAGE, currentAnswers.length);
+                
+                for (let i = startIndex; i < endIndex; i++) {
+                    if (currentAnswers[i] === 0) {
+                        return false;
+                    }
+                }
+                return true;
+            }
+            
+            // 滚动到当前页第一个未作答的题目
+            function scrollToUnanswered() {
+                const startIndex = currentPage * QUESTIONS_PER_PAGE;
+                const endIndex = Math.min(startIndex + QUESTIONS_PER_PAGE, currentAnswers.length);
+                
+                for (let i = startIndex; i < endIndex; i++) {
+                    if (currentAnswers[i] === 0) {
+                        const questionEl = document.querySelector(`.slider[data-index="${i}"]`).closest('.question');
+                        if (questionEl) {
+                            questionEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                            // 高亮未答题
+                            questionEl.style.border = '2px solid var(--light-purple)';
+                            setTimeout(() => {
+                                questionEl.style.border = 'none';
+                            }, 2000);
+                        }
+                        break;
+                    }
+                }
+            }
+
+            // --- 结果计算与展示 ---
+            function calculateResults() {
+                // 切换到结果页
+                quizContainer.classList.add('hidden');
+                resultContainer.classList.remove('hidden');
+
+                // 收集所有问题并关联答案
+                const allQuestions = [];
+                Object.entries(questions).forEach(([dimension, group]) => {
+                    group.forEach(q => {
+                        allQuestions.push({...q, dimension});
+                    });
+                });
+                
+                // 按维度计算平均分并提取关键词
+                const dimensionData = {};
+                Object.keys(questions).forEach(dimension => {
+                    // 收集该维度的所有问题索引
+                    const dimQuestionIndices = allQuestions
+                        .map((q, index) => q.dimension === dimension ? index : -1)
+                        .filter(index => index !== -1);
+                    
+                    // 计算平均分
+                    const scores = dimQuestionIndices.map(idx => currentAnswers[idx]);
+                    const average = scores.reduce((sum, score) => sum + score, 0) / scores.length;
+                    
+                    // 提取关键词 - 找出该维度中最具代表性的偏好关键词
+                    const keyCount = {};
+                    dimQuestionIndices.forEach(idx => {
+                        const question = allQuestions[idx];
+                        const answer = currentAnswers[idx];
+                        // 左倾关键词 (1-3分)
+                        if (answer <= 3) {
+                            keyCount[question.leftKey] = (keyCount[question.leftKey] || 0) + (4 - answer);
+                        }
+                        // 右倾关键词 (5-7分)
+                        else if (answer >= 5) {
+                            keyCount[question.rightKey] = (keyCount[question.rightKey] || 0) + (answer - 4);
+                        }
+                    });
+                    
+                    // 排序并获取前3个关键词
+                    const topKeywords = Object.entries(keyCount)
+                        .sort((a, b) => b[1] - a[1])
+                        .map(entry => entry[0])
+                        .slice(0, 3);
+                    
+                    dimensionData[dimension] = {
+                        average: parseFloat(average.toFixed(2)),
+                        questionCount: scores.length,
+                        topKeywords: topKeywords
+                    };
+                });
+                
+                // 生成分析报告
+                finalScores = {
+                    dimensions: dimensionData,
+                    analysis: generateAnalysisReport(dimensionData)
+                };
+
+                // 渲染图表和报告
+                renderResultChart(dimensionData);
+                analysisReport.innerHTML = finalScores.analysis;
+            }
+
+            // 渲染结果图表
+            function renderResultChart(dimensionData) {
+                const dimensions = Object.keys(dimensionData);
+                const labels = dimensions;
+                const data = dimensions.map(dim => dimensionData[dim].average);
+
+                // 销毁已有图表
+                if (myChart) {
+                    myChart.destroy();
+                }
+
+                // 创建雷达图展示各维度得分
+                myChart = new Chart(resultChartCanvas, {
+                    type: 'radar',
+                    data: {
+                        labels: labels,
+                        datasets: [{
+                            label: '创造倾向评分',
+                            data: data,
+                            backgroundColor: 'rgba(122, 74, 192, 0.2)',
+                            borderColor: 'rgba(122, 74, 192, 0.8)',
+                            pointBackgroundColor: 'rgba(218, 208, 255, 1)',
+                            pointBorderColor: '#fff',
+                            pointHoverBackgroundColor: '#fff',
+                            pointHoverBorderColor: 'rgba(122, 74, 192, 1)'
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        scales: {
+                            r: {
+                                angleLines: {
+                                    color: 'rgba(255, 255, 255, 0.1)'
+                                },
+                                grid: {
+                                    color: 'rgba(255, 255, 255, 0.1)'
+                                },
+                                pointLabels: {
+                                    color: 'white',
+                                    font: {
+                                        size: 11
+                                    }
+                                },
+                                ticks: {
+                                    backdropColor: 'transparent',
+                                    color: 'rgba(255, 255, 255, 0.5)',
+                                    stepSize: 1,
+                                    min: 0,
+                                    max: 7
+                                }
+                            }
+                        },
+                        plugins: {
+                            legend: {
+                                display: false
+                            }
+                        }
+                    }
+                });
+            }
+
+            // 生成分析报告 - 文艺风格版
+            function generateAnalysisReport(dimensions) {
+                // 维度分析模板
+                const dimensionTemplates = {
+                    "外貌特征": {
+                        analyze: (data) => {
+                            const isSoft = data.topKeywords.some(k => 
+                                ["柔和精致", "传统发型", "自然发色", "人类眼睛", "中性细腻"].includes(k)
+                            );
+                            const isSharp = data.topKeywords.some(k => 
+                                ["冷冽立体", "夸张发型", "非现实发色", "异形特征", "攻击性强"].includes(k)
+                            );
+                            
+                            let analysis = "";
+                            if (isSoft) {
+                                analysis = `你更倾向于创造${data.topKeywords[0]}型OC。这类角色通常有细腻的五官、温润的气质，整体给人柔和舒适的感觉。你较少给角色添加强烈攻击性的标志特征，偏好清新或梦幻的视觉感受。`;
+                            } else if (isSharp) {
+                                analysis = `你偏爱创造${data.topKeywords[0]}的OC。这类角色往往具有鲜明的视觉冲击力，五官轮廓分明，带有独特的标志或特征，给人深刻的第一印象。你擅长通过外形传达角色的内在特质，形成强烈的个人风格。`;
+                            } else {
+                                analysis = `你的角色外貌设计呈现多元化特点，${data.topKeywords[0]}是你较为突出的偏好。你能灵活运用不同的视觉元素，创造既不过于柔和也不过于锐利的平衡美感。`;
+                            }
+                            
+                            return analysis;
+                        },
+                        conclude: (data) => {
+                            const isSoft = data.topKeywords.some(k => 
+                                ["柔和精致", "传统发型", "自然发色", "人类眼睛", "中性细腻"].includes(k)
+                            );
+                            
+                            if (isSoft) {
+                                return `在你笔下，角色的美不是锋利的刀刃，而是流水般的温度。每一根发丝、每一个微笑都像轻轻落下的雨滴，既温柔又容易触动人心。你不追求外在的夸张，而是让细节说话，让气质流动。你的OC像是夜空里最柔的星光，看似遥远，却能映照出观察者最柔软的部分。你更容易捕捉角色内心的微光，这让你的创作更偏向治愈和细腻，也让读者在阅读时有亲近感。`;
+                            } else {
+                                return `你的角色如同精心雕琢的雕塑，每一处线条都充满力量与意图。你不畏惧使用鲜明的视觉语言，让角色在第一眼就留下深刻印象。无论是独特的发色、异形的特征还是富有冲击力的服饰，都成为你表达角色个性的方式。你的OC像夜空中最亮的星，锐利而耀眼，让人无法移开视线，展现出你对强烈美学表达的独特驾驭能力。`;
+                            }
+                        }
+                    },
+                    "美学基调": {
+                        analyze: (data) => {
+                            const isPure = data.topKeywords.some(k => 
+                                ["干净纯粹", "光之具象", "常带笑意", "生命力", "治愈他人"].includes(k)
+                            );
+                            const isMysterious = data.topKeywords.some(k => 
+                                ["诱惑危险", "黑暗延伸", "冷静无表情", "病态美", "危险吸引"].includes(k)
+                            );
+                            
+                            let analysis = "";
+                            if (isPure) {
+                                analysis = `你的角色美学基调偏向${data.topKeywords[0]}。你擅长塑造气质纯净、充满生命力的角色，他们如同阳光般温暖，能给人带来治愈与希望。你的创作中常见明亮的光影和积极的能量，形成了清新明快的视觉风格。`;
+                            } else if (isMysterious) {
+                                analysis = `你的角色美学带有强烈的${data.topKeywords[0]}特质。你善于运用深邃的阴影、复杂的表情和神秘的氛围，创造出充满魅力与危险感的角色。这种独特的美学让你的创作充满张力，引人探究。`;
+                            } else {
+                                analysis = `你的角色美学基调呈现出${data.topKeywords[0]}的平衡感。你能灵活驾驭不同的美学表达，既不刻意追求纯粹，也不过分渲染黑暗，形成了多元而丰富的视觉语言。`;
+                            }
+                            
+                            return analysis;
+                        },
+                        conclude: (data) => {
+                            const isPure = data.topKeywords.some(k => 
+                                ["干净纯粹", "光之具象", "常带笑意", "生命力", "治愈他人"].includes(k)
+                            );
+                            
+                            if (isPure) {
+                                return `你的角色如同清晨的第一缕阳光，带着露水的清新与温暖。你不刻意追求复杂的隐喻或黑暗的深邃，而是让美好以最直接的方式呈现。这种美学选择不是简单，而是对纯粹的坚守——相信真诚的力量能穿透一切。你的创作空间如同一片纯净的原野，让每个角色都能在这里自然生长，散发出本真的光芒，给人以心灵的慰藉与平静。`;
+                            } else {
+                                return `你的美学世界如同深邃的森林，明暗交织，充满未知与诱惑。你擅长在阴影中寻找美的可能，让危险与魅力并存，形成独特的张力。这种创作不是对黑暗的迷恋，而是对人性复杂性的深刻理解。你的角色如同月光下的湖泊，表面平静，深处却藏着无尽的秘密，吸引着读者一步步探索，在神秘与未知中感受美的多面性。`;
+                            }
+                        }
+                    },
+                    "人格与关系": {
+                        analyze: (data) => {
+                            const isCaring = data.topKeywords.some(k => 
+                                ["疗愈他人", "母性/父性", "微笑温暖", "平等关系", "温柔互动"].includes(k)
+                            );
+                            const isDominant = data.topKeywords.some(k => 
+                                ["孤独神性", "主导者", "支配/依附", "攻击互动", "强占有欲"].includes(k)
+                            );
+                            
+                            let analysis = "";
+                            if (isCaring) {
+                                analysis = `你偏向创造${data.topKeywords[0]}型OC，而非极端或冷漠型。你笔下角色容易出现外柔内刚或温柔守护的特质，极少表现过度攻击性。你喜欢展现角色间的理解、依赖与守护的关系，让互动充满温度。`;
+                            } else if (isDominant) {
+                                analysis = `你的角色往往带有${data.topKeywords[0]}的人格特质。你擅长塑造具有强烈个性或掌控力的角色，他们在关系中往往占据主导地位，互动中充满张力与冲突。这种创作展现了你对复杂人性的深刻洞察。`;
+                            } else {
+                                analysis = `你的角色人格呈现出${data.topKeywords[0]}的多元特点。你能平衡不同的人格特质，既不过分强调温柔，也不过于突出强势，创造出真实而立体的人物形象和关系模式。`;
+                            }
+                            
+                            return analysis;
+                        },
+                        conclude: (data) => {
+                            const isCaring = data.topKeywords.some(k => 
+                                ["疗愈他人", "母性/父性", "微笑温暖", "平等关系", "温柔互动"].includes(k)
+                            );
+                            
+                            if (isCaring) {
+                                return `在你的创作中，角色的魅力更多来自心灵的共振，而非权力或统治的戏码。他们可能轻声细语，却能让旁人沉默倾听；可能微笑含蓄，却能带来温度与安慰。你擅长描写角色内心的微妙波动与人际关系的拉扯，让互动像空气般自然流动。相比高压和冲突，你更喜欢用细节描绘羁绊的柔软与心理的触感。这类角色能让你的读者产生强烈代入感，仿佛看见自己被理解的那一刻。`;
+                            } else {
+                                return `你的角色在关系中如同磁场，自带引力与张力。你不回避人性中的复杂与矛盾，敢于描写掌控与反抗、依赖与独立的拉扯。这些角色或许不总是温柔，却真实得令人着迷。你擅长捕捉权力动态中的微妙变化，让每一次互动都充满潜台词与暗示。读者在你的角色身上看到的不是简单的好坏，而是人性的多面，这正是你创作最引人入胜之处。`;
+                            }
+                        }
+                    },
+                    "情感与精神": {
+                        analyze: (data) => {
+                            const isGentle = data.topKeywords.some(k => 
+                                ["缓慢渗透", "爱是信仰", "长期羁绊", "平等契约", "温柔羁绊"].includes(k)
+                            );
+                            const isIntense = data.topKeywords.some(k => 
+                                ["瞬间燃烧", "爱是疾病", "短暂相遇", "不对称绑定", "感情极端"].includes(k)
+                            );
+                            
+                            let analysis = "";
+                            if (isGentle) {
+                                analysis = `你笔下的角色情感倾向于${data.topKeywords[0]}，如同细水长流般慢慢渗透。你重视长期的情感联结与平等的关系，认为爱与羁绊是滋养心灵的养分。你的创作中，情感表达往往含蓄而深刻，于细微处见真情。`;
+                            } else if (isIntense) {
+                                analysis = `你的角色情感呈现${data.topKeywords[0]}的特质，如同火焰般炽热而短暂。你擅长描绘情感的极端与激烈，探索爱与痛苦的边界。这些角色的情感世界往往充满戏剧性的起伏，展现出人性中最强烈的欲望与挣扎。`;
+                            } else {
+                                analysis = `你的角色情感世界呈现出${data.topKeywords[0]}的特点，既有温柔的一面，也不回避激烈的表达。你能平衡情感的不同面向，创造出既真实又富有层次的内心世界。`;
+                            }
+                            
+                            return analysis;
+                        },
+                        conclude: (data) => {
+                            const isGentle = data.topKeywords.some(k => 
+                                ["缓慢渗透", "爱是信仰", "长期羁绊", "平等契约", "温柔羁绊"].includes(k)
+                            );
+                            
+                            if (isGentle) {
+                                return `你笔下的情感世界像一条平静流淌的河，表面波澜不惊，深处却蕴含着无尽的力量。你相信最深刻的情感不需要声嘶力竭的表达，而是藏在相视一笑的默契里，藏在默默守护的行动中。这些情感不炽热，却持久；不耀眼，却温暖。读者在你的故事里感受到的不是瞬间的冲击，而是余韵悠长的感动，如同品一杯清茶，在平淡中体会回甘，这是你对情感最独特的诠释。`;
+                            } else {
+                                return `你的角色情感如同暴风雨，来得猛烈而彻底。你不害怕展现人性中的极端与矛盾，让爱与恨、依赖与抗拒在角色身上激烈碰撞。这些情感或许不总是美好，却无比真实——真实得像我们内心深处不敢承认的渴望与恐惧。你笔下的羁绊不是平静的港湾，而是燃烧的火焰，既温暖又可能灼伤，这种复杂性让你的创作充满张力，令人难忘。`;
+                            }
+                        }
+                    },
+                    "世界与命题": {
+                        analyze: (data) => {
+                            const isFantasy = data.topKeywords.some(k => 
+                                ["幻想国度", "超自然", "神话世界", "梦境氛围", "时间循环"].includes(k)
+                            );
+                            const isRealistic = data.topKeywords.some(k => 
+                                ["现实都市", "纯人类", "科技世界", "与现实绑定", "时间线性"].includes(k)
+                            );
+                            
+                            let analysis = "";
+                            if (isFantasy) {
+                                analysis = `你偏好为角色构建${data.topKeywords[0]}的世界。你的创作中常见神话、魔法或超自然元素，世界设定往往突破现实束缚，充满想象力与可能性。你善于通过奇幻的设定探索深层的人性命题，让幻想成为表达真实的镜子。`;
+                            } else if (isRealistic) {
+                                analysis = `你倾向于为角色打造${data.topKeywords[0]}的世界。你的创作注重现实逻辑与细节真实，擅长从日常生活中发掘戏剧性与深刻性。这种扎根于现实的创作让角色与读者的距离更近，更容易产生共鸣。`;
+                            } else {
+                                analysis = `你的世界设定呈现出${data.topKeywords[0]}的融合特点，既有幻想元素，又不失现实感。你能在真实与虚构之间找到平衡，创造出既熟悉又陌生的独特世界，为角色提供丰富的舞台。`;
+                            }
+                            
+                            return analysis;
+                        },
+                        conclude: (data) => {
+                            const isFantasy = data.topKeywords.some(k => 
+                                ["幻想国度", "超自然", "神话世界", "梦境氛围", "时间循环"].includes(k)
+                            );
+                            
+                            if (isFantasy) {
+                                return `你的世界如同打开的童话书，充满无限可能与奇妙想象。在你创造的领域里，现实的规则可以被打破，魔法与神话不再是遥不可及的传说。但这并非逃避现实的幻想，而是用更自由的形式探索人性的本质——善恶、救赎、存在的意义。读者在你的世界里不仅能体验冒险的刺激，更能找到关于生命的思考，这正是你想象力最珍贵的地方。`;
+                            } else {
+                                return `你善于在平凡的世界中发现不平凡的光芒，让日常生活绽放出诗意与哲思。你的世界或许没有魔法与神话，却同样充满深度与广度——因为真实本身就足够复杂与精彩。你笔下的街道、房间、城市角落都带着生活的温度，让角色的故事有了扎根的土壤。读者在你的创作中看到的不仅是角色的故事，更是自己生活的影子，这种贴近现实的力量，正是你创作最动人的地方。`;
+                            }
+                        }
+                    }
+                };
+                
+                // 生成完整报告
+                let fullReport = `<h2>你的创作特质全景分析</h2>`;
+                
+                // 为每个维度生成分析
+                Object.entries(dimensions).forEach(([dimension, data]) => {
+                    fullReport += `
+                        <div class="dimension-analysis">
+                            <h3 class="dimension-title">${dimension}</h3>
+                            <p class="analysis-summary">${dimensionTemplates[dimension].analyze(data)}</p>
+                            <p class="literary-conclusion">${dimensionTemplates[dimension].conclude(data)}</p>
+                        </div>
+                    `;
+                });
+                
+                // 添加总结
+                fullReport += `
+                    <div style="margin-top: 40px; padding-top: 20px; border-top: 1px solid rgba(218, 208, 255, 0.3);">
+                        <h3 class="dimension-title">创作总览</h3>
+                        <p>这些特质共同构成了你独特的创作指纹——它既不是对某种风格的刻意模仿，也不是偶然的选择，而是你内心世界与审美偏好的自然流露。继续拥抱这些特质，同时保持对新可能性的开放，你的创作之路将会更加丰富而独特。每个创作者都在用自己的方式诠释美与人性，而你的方式，本身就值得被看见与珍视。</p>
+                    </div>
+                `;
+                
+                return fullReport;
+            }
+
+            // --- 导出功能 ---
+            function exportTxt() {
+                // 从HTML提取纯文本内容
+                let textContent = "OC XP 创造倾向分析结果\n\n";
+                textContent += `生成时间：${new Date().toLocaleString()}\n\n`;
+                
+                // 添加各维度分析
+                const tempDiv = document.createElement('div');
+                tempDiv.innerHTML = finalScores.analysis;
+                textContent += tempDiv.textContent.replace(/\s+/g, ' ').replace(/。/g, '。\n\n');
+                
+                const blob = new Blob([textContent], { type: "text/plain;charset=utf-8" });
+                saveAs(blob, "oc_xp_analysis.txt");
+            }
+
+            function exportJson() {
+                const exportData = {
+                    generatedAt: new Date().toISOString(),
+                    dimensions: finalScores.dimensions,
+                    totalQuestions: currentAnswers.length,
+                    pages: totalPages
+                };
+                
+                const content = JSON.stringify(exportData, null, 2);
+                const blob = new Blob([content], { type: "application/json;charset=utf-8" });
+                saveAs(blob, "oc_xp_analysis.json");
+            }
+
+            function exportPng() {
+               resultChartCanvas.toBlob(function(blob) {
+                   saveAs(blob, "oc_xp_chart.png");
+               });
+            }
+
+            // --- 重置测试 ---
+            function handleRestart() {
+                // 重置UI
+                resultContainer.classList.add('hidden');
+                startContainer.style.display = 'block';
+                quizContainer.style.display = 'none';
+                
+                // 重置状态
+                currentAnswers.fill(0);
+                currentPage = 0;
+                finalScores = {};
+                
+                // 销毁图表
+                if (myChart) {
+                    myChart.destroy();
+                }
+            }
+
+            // --- 启动应用 ---
+            init();
+        });
+    </script>
+</body>
+</html>
